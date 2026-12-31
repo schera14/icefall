@@ -81,6 +81,17 @@ if [ -z "$exp_dir" ]; then
   exp_dir=zipformer/exp_${model_size}_${loss_type}
 fi
 
+musan_manifest=$manifest_dir/musan_cuts.jsonl.gz
+case $use_musan in
+  true | True | 1)
+    if [ ! -f $musan_manifest ]; then
+      log "$musan_manifest does not exist. Please run:"
+      log "  ./prepare.sh --stage 5 --prepare-musan true"
+      exit 1
+    fi
+    ;;
+esac
+
 export CUDA_VISIBLE_DEVICES=$cuda_visible_devices
 world_size=$(echo $cuda_visible_devices | tr ',' '\n' | wc -l)
 
@@ -97,7 +108,7 @@ log "Zipformer-$model_size, $loss_type, $world_size GPU(s), max_duration $max_du
   --bpe-model $bpe_model \
   --manifest-dir $manifest_dir \
   --enable-musan $use_musan \
-  --musan-manifest $manifest_dir/musan_cuts.jsonl.gz \
+  --musan-manifest $musan_manifest \
   --max-duration $max_duration \
   --base-lr $base_lr \
   --use-bf16 $use_bf16 \

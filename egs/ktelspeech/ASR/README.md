@@ -125,6 +125,20 @@ AIHub의 `Training`은 모두 학습에 씁니다. `Validation`은 분야별로 
 | `--use-musan` | `false` | MUSAN 잡음 섞기. `prepare.sh --prepare-musan true`가 먼저 필요 |
 | `--exp-dir` | `zipformer/exp_<크기>_<loss>` | 저장 위치 |
 
+### MUSAN 잡음 섞기
+
+기본은 꺼져 있습니다. 데이터를 이미 준비했다면 5단계만 따로 실행한 뒤 켭니다.
+
+```bash
+./prepare.sh --stage 5 --prepare-musan true
+./train.sh --use-musan true --exp-dir zipformer/exp_M_transducer-ctc_musan
+```
+
+- `download/musan`이 없으면 내려받습니다. 이미 받아 둔 것이 있으면 `ln -s /path/to/musan download/musan`으로 연결합니다.
+- MUSAN(16 kHz)을 8 kHz로 낮추고 5~10초로 잘라 fbank를 추출합니다. 학습할 때 발화의 50%에 SNR 10~20 dB로 섞습니다. ReazonSpeech 8k에서 fbank를 미리 추출하는 방식과 같습니다.
+- 16 kHz로 추출한 MUSAN fbank를 넣으면 학습이 시작되지 않고 오류가 납니다.
+- 위 결과는 MUSAN 없이 학습한 것입니다. MUSAN을 켠 성능은 아직 재 보지 않았습니다.
+
 M과 `transducer-ctc` 말고 다른 조합은 끝까지 학습해 보지 않았습니다.
 
 LibriSpeech와 다른 학습 값은 `zipformer/train.py`에 있습니다.
