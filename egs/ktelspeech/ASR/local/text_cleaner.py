@@ -34,15 +34,16 @@ TranscriptMode = str  # "phonetic" | "orthographic"
 # ---------------------------------------------------------------------------
 # Only . , ? ! are kept, glued to the preceding word ("네, 그래요?"), at most one mark per word.
 FINAL_PHONETIC_RE = re.compile(r"^[가-힣]+[.,?!]?(?: [가-힣]+[.,?!]?)*$")
-FINAL_ORTHOGRAPHIC_RE = re.compile(r"^[가-힣A-Z0-9]+[.,?!]?(?: [가-힣A-Z0-9]+[.,?!]?)*$")
+FINAL_ORTHOGRAPHIC_RE = re.compile(
+    r"^[가-힣A-Za-z0-9]+[.,?!]?(?: [가-힣A-Za-z0-9]+[.,?!]?)*$"
+)
 
 # Explicit residual corruption patterns that must NEVER appear in valid output
 FORBIDDEN_RESIDUAL_RE = re.compile(
     r"[/\(\)\[\]\{\}<>\+\*~:;\"'`\\|@#$%^&=_]"
     r"|[ㄱ-ㅎㅏ-ㅣ]"
     r"|\s{2,}"
-    r"|^\s|\s$"
-    r"|(?:^|\s)[oblnu](?=\s|$)"
+    r"|^\s|\s$"  # leading or trailing space
 )
 
 STANDALONE_JAMO_RE = re.compile(r"[ㄱ-ㅎㅏ-ㅣ]")
@@ -392,6 +393,12 @@ _SINGLE_BRACKET_GROUP_RE = re.compile(
     r"[\(\[\{]\s*(?P<inner>[^\(\)\[\]\{\}]*)\s*[\)\]\}]"
 )
 
+# Lowercase o, b, l, n and u are noise markers when they stand alone. In a dual such as
+# (u)/(유) they are spoken letters. Those are replaced with private use characters
+# until the noise markers have been handled, and are restored after that.
+_SPOKEN_LETTER_RE = re.compile(r"(?<![A-Za-z0-9])[oblnu](?![A-Za-z0-9])")
+_RESTORE_LETTERS = str.maketrans({chr(0xE000 + ord(c)): c for c in "oblnu"})
+
 # A/S shorthand outside dual transcription
 _AS_SLASH_RE = re.compile(r"(?<![A-Za-z0-9])a\s*/\s*s(?![A-Za-z0-9])", re.IGNORECASE)
 
@@ -563,20 +570,24 @@ def _convert_known_acronyms_and_numbers_phonetic(text: str) -> Tuple[str, bool]:
     return text, (text != orig)
 
 
+def _remove_slash(m: re.Match) -> str:
+    """A/S -> AS, a / s -> as"""
+    return re.sub(r"[\s/]", "", m.group(0))
+
+
 def _normalize_orthographic_fragment(orth: str, phon_hint: str = "") -> str:
-    """Normalize orthographic side into allowed charset [가-힣A-Z0-9 ]."""
-    orth = _AS_SLASH_RE.sub("AS", orth)
+    """Normalize orthographic side into allowed charset [가-힣A-Za-z0-9 ]."""
+    orth = _AS_SLASH_RE.sub(_remove_slash, orth)
     orth = _DIGIT_COMMA_RE.sub("", orth)
     orth = _DIGIT_DECIMAL_RE.sub(r"\1점\2", orth)
     if "%" in orth:
         pct_word = "프로" if "프로" in phon_hint and "퍼센트" not in phon_hint else "퍼센트"
         orth = orth.replace("%", pct_word)
     orth = orth.replace("℃", "도").replace("&", "앤").replace("$", "달러")
-    # Hyphenated English words like Wi-Fi, e-mail -> WIFI, EMAIL; number hyphens 02-123 -> 02 123
+    # Hyphenated English words like Wi-Fi, e-mail -> WiFi, email; number hyphens 02-123 -> 02 123
     orth = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", "", orth)
     orth = re.sub(r"[/\-_]", " ", orth)
-    orth = orth.upper()
-    return orth
+    return _SPOKEN_LETTER_RE.sub(lambda m: chr(0xE000 + ord(m.group(0))), orth)
 
 
 # ---------------------------------------------------------------------------
@@ -1086,9 +1097,10 @@ def clean_transcript(
             tags.append("malformed_noise_tag")
             return " "
         # Standalone [A/S] or (A/S)
-        if _AS_SLASH_RE.fullmatch(inner):
+        m_as = _AS_SLASH_RE.fullmatch(inner)
+        if m_as:
             tags.append("unpaired_bracket_acronym")
-            return "에이에스" if mode == "phonetic" else "AS"
+            return "에이에스" if mode == "phonetic" else _remove_slash(m_as)
         # Pure Hangul inside brackets (e.g. (안녕하세요), (뭐+ 뭔))
         if not re.search(r"[A-Za-z0-9]", inner) and HANGUL_SYLLABLE_RE.search(inner):
             tags.append("unpaired_bracket_hangul")
@@ -1137,7 +1149,7 @@ def clean_transcript(
                 return drop("unpaired_english_in_phonetic")
     else:
         if re.search(r"[a-z0-9%℃,&$]|a\s*/\s*s", text, re.IGNORECASE):
-            text = _AS_SLASH_RE.sub("AS", text)
+            text = _AS_SLASH_RE.sub(_remove_slash, text)
             text = _DIGIT_COMMA_RE.sub("", text)
             text = _DIGIT_DECIMAL_RE.sub(r"\1점\2", text)
             text = (
@@ -1147,15 +1159,17 @@ def clean_transcript(
                 .replace("$", "달러")
             )
             text = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", "", text)
-            text = text.upper()
+
+    # The remaining noise markers are gone, so the spoken letters can be restored.
+    text = text.translate(_RESTORE_LETTERS)
 
     # 5.4 Stray slashes (/ alone, trailing hesitation 어/, or Hangul list 월/수/금)
     if "/" in text:
         # Hangul/Hangul (e.g. 월/수/금) -> space
-        text, n1 = re.subn(r"(?<=[가-힣A-Z0-9])/+(?=[가-힣A-Z0-9])", " ", text)
+        text, n1 = re.subn(r"(?<=[가-힣A-Za-z0-9])/+(?=[가-힣A-Za-z0-9])", " ", text)
         # Trailing hesitation slash (어/) or standalone slash (/ , //)
         text, n2 = re.subn(
-            r"(?:(?<=[가-힣A-Z0-9])\s*/+(?=\s|$|[.,?!~]))|(?:(?:^|\s)/+(?=\s|$|[.,?!~]))",
+            r"(?:(?<=[가-힣A-Za-z0-9])\s*/+(?=\s|$|[.,?!~]))|(?:(?:^|\s)/+(?=\s|$|[.,?!~]))",
             " ",
             text,
         )
@@ -1186,7 +1200,8 @@ def clean_transcript(
         return drop(fail_reason or "final_regex_failed")
 
     # Leftover noise-tag typo as the first token (I/P/UL/0 + Hangul); "0 점 5" is a real number.
-    if _LEADING_NOISE_RESIDUE_RE.match(text) or _MID_NOISE_RESIDUE_RE.search(text):
+    upper = text.upper()
+    if _LEADING_NOISE_RESIDUE_RE.match(upper) or _MID_NOISE_RESIDUE_RE.search(upper):
         return drop("noise_residue")
 
     if duration is not None:

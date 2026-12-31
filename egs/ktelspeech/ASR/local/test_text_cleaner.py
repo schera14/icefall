@@ -48,17 +48,17 @@ class TestTextCleaner(unittest.TestCase):
     # Standard & Mixed-Bracket Dual Transcriptions
     def test_dual_transcription_brackets_and_spaces(self):
         cases = [
-            ("안녕하세요 (hi)/(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 [hi]/(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi)/[하이] 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 [hi]/[하이] 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 [hi)/(하이] 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi) / (하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi)//(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi)(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi) (하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("((hi))/(하이) 반갑습니다", "하이 반갑습니다", "HI 반갑습니다"),
-            ("（hi）／（하이） 반갑습니다", "하이 반갑습니다", "HI 반갑습니다"),
+            ("안녕하세요 (hi)/(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 [hi]/(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi)/[하이] 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 [hi]/[하이] 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 [hi)/(하이] 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi) / (하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi)//(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi)(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi) (하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("((hi))/(하이) 반갑습니다", "하이 반갑습니다", "hi 반갑습니다"),
+            ("（hi）／（하이） 반갑습니다", "하이 반갑습니다", "hi 반갑습니다"),
         ]
         for raw, exp_phon, exp_orth in cases:
             self.assertCleaned(raw, exp_phon, mode="phonetic")
@@ -67,18 +67,18 @@ class TestTextCleaner(unittest.TestCase):
     # Missing Single or Outer Brackets Around Slash
     def test_missing_brackets_dual_transcription(self):
         cases = [
-            ("hi) / (하이) 고객님", "하이 고객님", "HI 고객님"),
-            ("안녕하세요 hi) / (하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
+            ("hi) / (하이) 고객님", "하이 고객님", "hi 고객님"),
+            ("안녕하세요 hi) / (하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
             ("지금 콜 센터) / (콜 센타) 입니다", "지금 콜 센타 입니다", "지금 콜 센터 입니다"),
-            ("안녕하세요 (hi / (하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi) / 하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi) / (하이", "안녕하세요 하이", "안녕하세요 HI"),
-            ("안녕하세요 (hi) / (하이 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi/하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 [hi/하이] 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 hi/(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 (hi)/하이 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
-            ("안녕하세요 hi/하이 고객님", "안녕하세요 하이 고객님", "안녕하세요 HI 고객님"),
+            ("안녕하세요 (hi / (하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi) / 하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi) / (하이", "안녕하세요 하이", "안녕하세요 hi"),
+            ("안녕하세요 (hi) / (하이 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi/하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 [hi/하이] 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 hi/(하이) 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 (hi)/하이 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
+            ("안녕하세요 hi/하이 고객님", "안녕하세요 하이 고객님", "안녕하세요 hi 고객님"),
         ]
         for raw, exp_phon, exp_orth in cases:
             self.assertCleaned(raw, exp_phon, mode="phonetic")
@@ -109,14 +109,14 @@ class TestTextCleaner(unittest.TestCase):
 
     # Conservative Policy on Unpaired Standalone [hi] vs Known Call-Center Acronyms
     def test_unpaired_english_conservative_drop_vs_acronyms(self):
-        # Unpaired general English word [hi] -> Drop in phonetic, Keep as HI in orthographic
+        # Unpaired general English word [hi] -> Drop in phonetic, Keep as hi in orthographic
         self.assertDropped(
             "안녕하세요 [hi] 고객님", "unpaired_english_in_phonetic", mode="phonetic"
         )
         self.assertDropped(
             "안녕하세요 hello 고객님", "unpaired_english_in_phonetic", mode="phonetic"
         )
-        self.assertCleaned("안녕하세요 [hi] 고객님", "안녕하세요 HI 고객님", mode="orthographic")
+        self.assertCleaned("안녕하세요 [hi] 고객님", "안녕하세요 hi 고객님", mode="orthographic")
 
         # Known fixed call-center acronyms -> Recover in both modes
         self.assertCleaned("안녕하세요 [ARS] 안내입니다", "안녕하세요 에이알에스 안내입니다", mode="phonetic")
@@ -150,7 +150,7 @@ class TestTextCleaner(unittest.TestCase):
 
         # Verify (u)/(유) and (o)/(오) are NOT mistaken for u/ or o/ noise!
         self.assertCleaned("(u)/(유) 플러스 고객님", "유 플러스 고객님", mode="phonetic")
-        self.assertCleaned("(u)/(유) 플러스 고객님", "U 플러스 고객님", mode="orthographic")
+        self.assertCleaned("(u)/(유) 플러스 고객님", "u 플러스 고객님", mode="orthographic")
         self.assertCleaned("(o)/(오) 번 누르세요", "오 번 누르세요", mode="phonetic")
 
     # Unintelligible Speech (u/, /u, / u, standalone lowercase u) -> Immediate Drop
@@ -213,12 +213,31 @@ class TestTextCleaner(unittest.TestCase):
     # Final Regex Gate Direct Assertion
     def test_final_regex_gate(self):
         self.assertTrue(FINAL_PHONETIC_RE.fullmatch("안녕하세요 고객님"))
-        self.assertFalse(FINAL_PHONETIC_RE.fullmatch("안녕하세요 HI 고객님"))
+        self.assertFalse(FINAL_PHONETIC_RE.fullmatch("안녕하세요 hi 고객님"))
         self.assertFalse(FINAL_PHONETIC_RE.fullmatch("안녕하세요  고객님"))
         self.assertTrue(FINAL_ORTHOGRAPHIC_RE.fullmatch("안녕하세요 VIP 100프로 고객님"))
-        ok, reason = verify_cleaned_text("네 o 알겠습니다", mode="orthographic")
+        self.assertTrue(FINAL_ORTHOGRAPHIC_RE.fullmatch("안녕하세요 Wifi 100프로 고객님"))
+        ok, reason = verify_cleaned_text("네 o/ 알겠습니다", mode="orthographic")
         self.assertFalse(ok)
         self.assertEqual(reason, "forbidden_residual_pattern")
+
+    # The case of the original transcript is kept in orthographic mode.
+    def test_case_is_kept(self):
+        cases = [
+            ("(cash/캐시)로 (Cash)/(캐시) (CASH)/(캐시)", "cash로 Cash CASH"),
+            ("(pc/피씨)는 [Wi-Fi] 되나요", "pc는 WiFi 되나요"),
+            ("(a/s)/(에이에스) A/S [a/s] 접수", "as AS as 접수"),
+            ("@(abc.com)/(에이비씨 점 컴)이요", "abc. com이요"),
+            ("네 mac/pc/Tv 돼요", "네 mac pc Tv 돼요"),
+            # o, b, l, n and u are kept if they are spoken and removed if they are noise.
+            ("o/ (o)/(오) 번 n/ (n)/(엔) 번 b 네", "o 번 n 번 네"),
+            ("(u)/(유) 플러스, (l.b)/(엘 비)", "u 플러스, l. b"),
+        ]
+        for raw, expected in cases:
+            res = clean_transcript(raw, mode="orthographic")
+            self.assertEqual((res.text, res.drop_reason), (expected, None), raw)
+        # Lowercase typos of noise markers are found as before.
+        self.assertDropped("네 dj 가격은요", "noise_residue", mode="orthographic")
 
     def test_noise_before_dual_transcription(self):
         cases = [
@@ -353,9 +372,9 @@ class TestTextCleaner(unittest.TestCase):
             self.assertDropped(raw, "unintelligible_masked", mode="phonetic")
             self.assertDropped(raw, "unintelligible_masked", mode="orthographic")
         # A real letter x
-        self.assertCleaned("(x축)/(엑스축) 입니다", "X축 입니다", mode="orthographic")
+        self.assertCleaned("(x축)/(엑스축) 입니다", "x축 입니다", mode="orthographic")
         self.assertCleaned("그럼 X 상자로 할게요", "그럼 X 상자로 할게요", mode="orthographic")
-        self.assertCleaned("((xbox))로 할게요", "XBOX로 할게요", mode="orthographic")
+        self.assertCleaned("((xbox))로 할게요", "xbox로 할게요", mode="orthographic")
 
     # @ marks a pseudonym in AIHub 100. It is spoken, so only the mark is removed.
     def test_pseudonym_prefix(self):
