@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+
+# Train a causal (streaming) Zipformer on the 8 kHz cuts from ./prepare.sh.
+#
+# The defaults are the settings of the model in README.md: Zipformer-M with
+# transducer and CTC losses, one GPU (at most 25.5 GB of memory).
+
+# fix segmentation fault reported in https://github.com/k2-fsa/icefall/issues/674
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+
+set -eou pipefail
+
+model_size=M              # M (66M parameters) or L (148M)
+loss_type=transducer-ctc  # transducer-ctc, transducer-cr-ctc or cr-ctc
+cuda_visible_devices=0    # e.g. 0,1 for two GPUs
+exp_dir=                  # default: zipformer/exp_${model_size}_${loss_type}
+
+manifest_dir=data/fbank
+bpe_model=data/lang_bpe_5000/bpe.model
+
+num_epochs=15
+start_epoch=1
+start_batch=0
+base_lr=0.025
+max_duration=             # seconds per GPU. The default depends on the model and the loss
+use_bf16=true
+use_fp16=false
+num_workers=8
+master_port=12354
+
+# Needs ./prepare.sh --prepare-musan true
+use_musan=false
+
+. shared/parse_options.sh || exit 1
+
+log() {
+  # This function is from espnet
+  local fname=${BASH_SOURCE[1]##*/}
+  echo -e "$(date '+%Y-%m-%d %H:%M:%S') (${fname}:${BASH_LINENO[0]}:${FUNCNAME[1]}) $*"
+}
+
+# M is the default of train.py.
+model_args=()
+if [ $model_size == L ]; then
+  model_args=(
+    --num-encoder-layers 2,2,4,5,4,2
+    --feedforward-dim 512,768,1536,2048,1536,768
+    --encoder-dim 192,256,512,768,512,256
+    --encoder-unmasked-dim 192,192,256,320,256,192
+  )
+elif [ $model_size != M ]; then
+  log "--model-size must be M or L: $model_size"
+  exit 1
+fi
+
+# CR-CTC applies SpecAugment in model.py, so it is disabled in the dataloader.
+case $loss_type in
+  transducer-ctc) loss_args=(--use-transducer 1 --use-ctc 1) ;;
+  transducer-cr-ctc) loss_args=(--use-transducer 1 --use-ctc 1 --use-cr-ctc 1 --enable-spec-aug 0) ;;
+  cr-ctc) loss_args=(--use-transducer 0 --use-ctc 1 --use-cr-ctc 1 --enable-spec-aug 0) ;;
+  *)
+    log "--loss-type must be transducer-ctc, transducer-cr-ctc or cr-ctc: $loss_type"
+    exit 1
+    ;;
+esac
+
+# Only the value of M with transducer-ctc has been used in a long training. The others
+# are starting values for 32 GB. Reduce them if you run out of memory.
+if [ -z "$max_duration" ]; then
+  case $model_size-$loss_type in
+    M-transducer-ctc) max_duration=800 ;;
+    M-transducer-cr-ctc) max_duration=375 ;;
+    M-cr-ctc) max_duration=700 ;;
+    L-transducer-ctc) max_duration=450 ;;
+    L-transducer-cr-ctc) max_duration=225 ;;
+    L-cr-ctc) max_duration=550 ;;
+  esac
+fi
+
+if [ -z "$exp_dir" ]; then
+  exp_dir=zipformer/exp_${model_size}_${loss_type}
+fi
+
+export CUDA_VISIBLE_DEVICES=$cuda_visible_devices
+world_size=$(echo $cuda_visible_devices | tr ',' '\n' | wc -l)
+
+log "Zipformer-$model_size, $loss_type, $world_size GPU(s), max_duration $max_duration, $exp_dir"
+
+./zipformer/train.py \
+  --world-size $world_size \
+  --master-port $master_port \
+  --num-epochs $num_epochs \
+  --start-epoch $start_epoch \
+  --start-batch $start_batch \
+  --exp-dir $exp_dir \
+  --causal 1 \
+  --bpe-model $bpe_model \
+  --manifest-dir $manifest_dir \
+  --enable-musan $use_musan \
+  --musan-manifest $manifest_dir/musan_cuts.jsonl.gz \
+  --max-duration $max_duration \
+  --base-lr $base_lr \
+  --use-bf16 $use_bf16 \
+  --use-fp16 $use_fp16 \
+  --num-workers $num_workers \
+  "${loss_args[@]}" \
+  ${model_args[@]+"${model_args[@]}"}
