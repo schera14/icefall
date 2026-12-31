@@ -6,6 +6,11 @@ import sentencepiece as spm
 from k2 import SymbolTable
 
 
+def split_chars(text: str) -> List[str]:
+    """Split text into characters for CER, whatever the token type is."""
+    return list("".join(text.split()))
+
+
 class Tokenizer:
     text2word: Callable[[str], List[str]]
 
