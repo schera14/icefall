@@ -20,10 +20,11 @@ train_data=combined       # combined (AIHub 100 and 571), aihub_100 or aihub_571
 manifest_dir=data/fbank
 bpe_model=data/lang_bpe_5000/bpe.model
 
-num_epochs=15
+num_epochs=               # the default depends on train_data
 start_epoch=1
 start_batch=0
 base_lr=0.025
+lr_epochs=                # the default depends on train_data
 max_duration=             # seconds per GPU. The default depends on the model and the loss
 use_bf16=true
 use_fp16=false
@@ -79,6 +80,21 @@ if [ -z "$max_duration" ]; then
   esac
 fi
 
+# An epoch of combined is 3 times as long as that of aihub_100 (26115 and 8499 hours with
+# speed perturbation), and aihub_571 is twice as long (17617 hours). These values keep the
+# amount of audio close to that of aihub_100, whose values have been used in a long training.
+case $train_data in
+  aihub_100) default_lr_epochs=1.5; default_num_epochs=15 ;;
+  aihub_571) default_lr_epochs=0.75; default_num_epochs=7 ;;
+  combined) default_lr_epochs=0.5; default_num_epochs=5 ;;
+  *)
+    log "--train-data must be combined, aihub_100 or aihub_571: $train_data"
+    exit 1
+    ;;
+esac
+lr_epochs=${lr_epochs:-$default_lr_epochs}
+num_epochs=${num_epochs:-$default_num_epochs}
+
 if [ -z "$exp_dir" ]; then
   exp_dir=zipformer/exp_${model_size}_${loss_type}_${train_data}
 fi
@@ -104,7 +120,7 @@ esac
 export CUDA_VISIBLE_DEVICES=$cuda_visible_devices
 world_size=$(echo $cuda_visible_devices | tr ',' '\n' | wc -l)
 
-log "Zipformer-$model_size, $loss_type, $train_data, $world_size GPU(s), max_duration $max_duration, $exp_dir"
+log "Zipformer-$model_size, $loss_type, $train_data, $world_size GPU(s), max_duration $max_duration, lr_epochs $lr_epochs, num_epochs $num_epochs, $exp_dir"
 
 ./zipformer/train.py \
   --world-size $world_size \
@@ -121,6 +137,7 @@ log "Zipformer-$model_size, $loss_type, $train_data, $world_size GPU(s), max_dur
   --musan-manifest $musan_manifest \
   --max-duration $max_duration \
   --base-lr $base_lr \
+  --lr-epochs $lr_epochs \
   --use-bf16 $use_bf16 \
   --use-fp16 $use_fp16 \
   --num-workers $num_workers \

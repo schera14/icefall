@@ -140,7 +140,8 @@ AIHub 100의 양입니다. 571의 양은 `data/manifests/aihub_571_prep_report.j
 | `--cuda-visible-devices` | `0` | GPU 여러 장이면 `0,1` |
 | `--max-duration` | 모델과 loss에 따라 다름 | GPU 한 장의 배치 크기(초). M과 `transducer-ctc`는 800. 메모리가 부족하면 줄임 |
 | `--base-lr` | `0.025` | L은 0.045와 0.035에서 발산함 |
-| `--num-epochs` | `15` | |
+| `--lr-epochs` | 데이터에 따라 다름 | learning rate가 줄기 시작하는 시점. `combined` 0.5, `aihub_571` 0.75, `aihub_100` 1.5 |
+| `--num-epochs` | 데이터에 따라 다름 | `combined` 5, `aihub_571` 7, `aihub_100` 15 |
 | `--start-epoch`, `--start-batch` | `1`, `0` | 이어서 학습. `--start-epoch 6`은 `epoch-5.pt`부터, `--start-batch 8000`은 `checkpoint-8000.pt`부터 |
 | `--use-bf16`, `--use-fp16` | `true`, `false` | bf16을 지원하지 않는 GPU는 `--use-bf16 false --use-fp16 true` |
 | `--use-musan` | `false` | MUSAN 잡음 섞기. `prepare.sh --prepare-musan true`가 먼저 필요 |
@@ -162,12 +163,16 @@ AIHub 100의 양입니다. 571의 양은 `data/manifests/aihub_571_prep_report.j
 
 M과 `transducer-ctc` 말고 다른 조합은 끝까지 학습해 보지 않았습니다.
 
-LibriSpeech와 다른 학습 값은 `zipformer/train.py`에 있습니다.
+### 데이터 양과 epoch
+
+속도 변환을 포함한 학습 시간은 `combined`가 26,115시간으로 `aihub_100`(8,499시간)의 약 3.1배입니다. epoch당 배치도 그만큼 늘어나므로, 학습한 음성 시간이 비슷해지도록 `--lr-epochs`와 `--num-epochs`를 줄였습니다. `aihub_100`의 값만 실제 학습에 써 본 값이고, 나머지는 시작값입니다.
+
+LibriSpeech와 다른 학습 값의 기본값은 `zipformer/train.py`에 있습니다.
 
 | 항목 | LibriSpeech | 여기 |
 | --- | --- | --- |
 | `--base-lr` | 0.045 | 0.025 |
-| `--lr-epochs` | 3.5 | 1.5 |
+| `--lr-epochs` | 3.5 | 1.5(`train.sh`는 데이터에 따라 바꿈) |
 | `--save-every-n` | 4000 | 8000 |
 | `valid_interval` | 3000 | 10000 |
 | 발화 길이 | 1~20초 | 0.9~22.3초(속도를 바꾼 발화까지 포함) |
@@ -178,7 +183,7 @@ LibriSpeech와 다른 학습 값은 `zipformer/train.py`에 있습니다.
 
 ```bash
 exp=zipformer/exp_M_transducer-ctc_combined
-args="--epoch 8 --avg 3 --exp-dir $exp --causal 1 --use-ctc 1 --chunk-size 32 --left-context-frames 256"
+args="--epoch 5 --avg 1 --exp-dir $exp --causal 1 --use-ctc 1 --chunk-size 32 --left-context-frames 256"
 
 # CTC
 ./zipformer/ctc_decode.py $args --max-duration 600 --decoding-method ctc-greedy-search
