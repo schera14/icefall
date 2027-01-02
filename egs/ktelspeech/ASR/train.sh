@@ -20,7 +20,7 @@ train_data=combined       # combined (AIHub 100 and 571), aihub_100 or aihub_571
 manifest_dir=data/fbank
 bpe_model=data/lang_bpe_5000/bpe.model
 
-num_epochs=               # the default depends on train_data
+num_epochs=15
 start_epoch=1
 start_batch=0
 base_lr=0.025
@@ -81,19 +81,18 @@ if [ -z "$max_duration" ]; then
 fi
 
 # An epoch of combined is 3 times as long as that of aihub_100 (26115 and 8499 hours with
-# speed perturbation), and aihub_571 is twice as long (17617 hours). These values keep the
-# amount of audio close to that of aihub_100, whose values have been used in a long training.
+# speed perturbation), and aihub_571 is twice as long (17617 hours). With these values
+# the learning rate starts to decay after about 13000 hours of audio for all of them.
 case $train_data in
-  aihub_100) default_lr_epochs=1.5; default_num_epochs=15 ;;
-  aihub_571) default_lr_epochs=0.75; default_num_epochs=7 ;;
-  combined) default_lr_epochs=0.5; default_num_epochs=5 ;;
+  aihub_100) default_lr_epochs=1.5 ;;
+  aihub_571) default_lr_epochs=0.75 ;;
+  combined) default_lr_epochs=0.5 ;;
   *)
     log "--train-data must be combined, aihub_100 or aihub_571: $train_data"
     exit 1
     ;;
 esac
 lr_epochs=${lr_epochs:-$default_lr_epochs}
-num_epochs=${num_epochs:-$default_num_epochs}
 
 if [ -z "$exp_dir" ]; then
   exp_dir=zipformer/exp_${model_size}_${loss_type}_${train_data}

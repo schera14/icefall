@@ -141,7 +141,7 @@ AIHub 100의 양입니다. 571의 양은 `data/manifests/aihub_571_prep_report.j
 | `--max-duration` | 모델과 loss에 따라 다름 | GPU 한 장의 배치 크기(초). M과 `transducer-ctc`는 800. 메모리가 부족하면 줄임 |
 | `--base-lr` | `0.025` | L은 0.045와 0.035에서 발산함 |
 | `--lr-epochs` | 데이터에 따라 다름 | learning rate가 줄기 시작하는 시점. `combined` 0.5, `aihub_571` 0.75, `aihub_100` 1.5 |
-| `--num-epochs` | 데이터에 따라 다름 | `combined` 5, `aihub_571` 7, `aihub_100` 15 |
+| `--num-epochs` | `15` | learning rate에는 영향을 주지 않으므로 중간에 멈춰도 됨 |
 | `--start-epoch`, `--start-batch` | `1`, `0` | 이어서 학습. `--start-epoch 6`은 `epoch-5.pt`부터, `--start-batch 8000`은 `checkpoint-8000.pt`부터 |
 | `--use-bf16`, `--use-fp16` | `true`, `false` | bf16을 지원하지 않는 GPU는 `--use-bf16 false --use-fp16 true` |
 | `--use-musan` | `false` | MUSAN 잡음 섞기. `prepare.sh --prepare-musan true`가 먼저 필요 |
@@ -165,7 +165,7 @@ M과 `transducer-ctc` 말고 다른 조합은 끝까지 학습해 보지 않았�
 
 ### 데이터 양과 epoch
 
-속도 변환을 포함한 학습 시간은 `combined`가 26,115시간으로 `aihub_100`(8,499시간)의 약 3.1배입니다. epoch당 배치도 그만큼 늘어나므로, 학습한 음성 시간이 비슷해지도록 `--lr-epochs`와 `--num-epochs`를 줄였습니다. `aihub_100`의 값만 실제 학습에 써 본 값이고, 나머지는 시작값입니다.
+속도 변환을 포함한 학습 시간은 `combined`가 26,115시간으로 `aihub_100`(8,499시간)의 약 3.1배입니다. epoch당 배치도 그만큼 늘어나므로, 비슷한 학습량(약 13,000시간)에서 learning rate가 줄기 시작하도록 `--lr-epochs`를 줄였습니다. `aihub_100`의 값만 실제 학습에 써 본 값이고, 나머지는 시작값입니다.
 
 LibriSpeech와 다른 학습 값의 기본값은 `zipformer/train.py`에 있습니다.
 
