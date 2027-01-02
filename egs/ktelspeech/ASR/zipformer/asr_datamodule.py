@@ -47,6 +47,9 @@ from icefall.utils import str2bool
 SAMPLING_RATE = 8000
 FBANK_CONFIG = FbankConfig(sampling_rate=SAMPLING_RATE, num_mel_bins=80)
 
+# Values of --test-sets in the decoding scripts
+TEST_SETS = ["aihub_100_dev", "aihub_100_test", "aihub_571_dev", "aihub_571_test"]
+
 
 class _SeedWorkers:
     def __init__(self, seed: int):
@@ -58,7 +61,7 @@ class _SeedWorkers:
 
 class KtelSpeechAsrDataModule:
     """
-    DataModule for 8 kHz Korean telephone ASR (AIHub 100).
+    DataModule for 8 kHz Korean telephone ASR (AIHub 100 and 571).
     It assumes one train, one valid and one test dataloader.
 
     It contains all the common data pipeline modules used in ASR
@@ -89,6 +92,14 @@ class KtelSpeechAsrDataModule:
             type=Path,
             default=Path("data/fbank"),
             help="Path to directory with train/valid/test cuts.",
+        )
+        group.add_argument(
+            "--train-data",
+            type=str,
+            default="combined",
+            choices=["aihub_100", "aihub_571", "combined"],
+            help="Dataset for training and validation. combined is both of them, "
+            "shuffled together by prepare.sh.",
         )
         group.add_argument(
             "--max-duration",
@@ -415,23 +426,29 @@ class KtelSpeechAsrDataModule:
 
     @lru_cache()
     def train_cuts(self) -> CutSet:
-        logging.info("About to get AIHub 100 train cuts")
+        logging.info(f"About to get {self.args.train_data} train cuts")
         # Saving the sampler state in checkpoints needs an indexed manifest with
         # lhotse 2.x. prepare.sh shuffles this file and creates the index.
         return CutSet.from_file(
-            self.args.manifest_dir / "aihub_100_cuts_train.jsonl.gz", indexed=True
+            self.args.manifest_dir / f"{self.args.train_data}_cuts_train.jsonl.gz",
+            indexed=True,
         )
 
     @lru_cache()
     def dev_cuts(self) -> CutSet:
-        logging.info("About to get AIHub 100 dev cuts")
+        logging.info(f"About to get {self.args.train_data} dev cuts")
         return load_manifest_lazy(
-            self.args.manifest_dir / "aihub_100_cuts_dev.jsonl.gz"
+            self.args.manifest_dir / f"{self.args.train_data}_cuts_dev.jsonl.gz"
         )
 
     @lru_cache()
-    def test_cuts(self) -> CutSet:
-        logging.info("About to get AIHub 100 test cuts")
+    def test_cuts(self, test_set: str) -> CutSet:
+        """
+        Args:
+          test_set: One of TEST_SETS, e.g. aihub_571_test
+        """
+        logging.info(f"About to get {test_set} cuts")
+        dataset, part = test_set.rsplit("_", 1)
         return load_manifest_lazy(
-            self.args.manifest_dir / "aihub_100_cuts_test.jsonl.gz"
+            self.args.manifest_dir / f"{dataset}_cuts_{part}.jsonl.gz"
         )

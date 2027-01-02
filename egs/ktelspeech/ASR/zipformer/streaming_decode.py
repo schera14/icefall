@@ -43,7 +43,7 @@ import k2
 import numpy as np
 import sentencepiece as spm
 import torch
-from asr_datamodule import SAMPLING_RATE, KtelSpeechAsrDataModule
+from asr_datamodule import SAMPLING_RATE, TEST_SETS, KtelSpeechAsrDataModule
 from decode_stream import DecodeStream
 from kaldifeat import Fbank, FbankOptions
 from lhotse import CutSet, set_caching_enabled
@@ -142,9 +142,9 @@ def get_parser():
     parser.add_argument(
         "--test-sets",
         nargs="+",
-        choices=["dev", "test"],
-        default=["dev", "test"],
-        help="Which sets to decode, e.g. --test-sets test",
+        choices=TEST_SETS,
+        default=TEST_SETS,
+        help="Which sets to decode, e.g. --test-sets aihub_100_test aihub_571_test",
     )
 
     parser.add_argument(
@@ -895,11 +895,12 @@ def main():
 
     ktelspeech = KtelSpeechAsrDataModule(args)
 
-    cuts = {"dev": ktelspeech.dev_cuts, "test": ktelspeech.test_cuts}
+    # Load all of them first, so that a missing one is found before decoding.
+    cuts = {name: ktelspeech.test_cuts(name) for name in params.test_sets}
 
     for test_set in params.test_sets:
         results_dict = decode_dataset(
-            cuts=cuts[test_set](),
+            cuts=cuts[test_set],
             params=params,
             model=model,
             sp=sp,

@@ -11,9 +11,13 @@ nj=15
 stage=1
 stop_stage=5
 
-# Corpora to prepare: aihub_100, aihub_571 or both ("aihub_100 aihub_571").
-# ./zipformer uses only aihub_100. The BPE model is trained on all of them.
-datasets=aihub_100
+# Corpora to prepare: aihub_100, aihub_571 or both. The BPE model is trained
+# on all of them.
+datasets="aihub_100 aihub_571"
+
+# Stage 3: true combines $datasets into one shuffled list for ./train.sh --train-data combined.
+# false shuffles each of them separately for --train-data aihub_100 or aihub_571.
+combine=true
 
 # Which side of the dual transcription (100%)/(백 프로) to keep.
 # orthographic: 100프로, phonetic: 백 프로
@@ -95,20 +99,56 @@ if [ $stage -le 2 ] && [ $stop_stage -ge 2 ]; then
   done
 fi
 
+# Write all cuts of the given files to $1 in random order.
+# To save memory, each line goes to a random part, and then the parts are shuffled one by one.
+shuffle_cuts() {
+  local output=$1
+  shift
+  local parts=$output.parts
+  rm -rf $parts
+  mkdir $parts
+  gunzip -c "$@" | awk -v dir=$parts '
+    BEGIN { srand() }
+    { print | ("gzip -1 > " dir "/" int(rand() * 16) ".gz") }'
+  local part
+  for part in $parts/*.gz; do
+    gunzip -c $part | shuf
+  done | gzip > $output.tmp
+  rm -r $parts
+  rm -f $output.idx $output.gzidx
+  mv $output.tmp $output
+  # The index is needed to save the state of the sampler in checkpoints.
+  lhotse index jsonl $output
+}
+
 if [ $stage -le 3 ] && [ $stop_stage -ge 3 ]; then
-  log "Stage 3: Shuffle the training cuts"
   # The cuts are sorted by topic and speed, and the sampler shuffles only within its
   # buffer. Without this step the loss goes up and down at the same places of each epoch.
-  for dataset in $datasets; do
-    if [ ! -e $fbank_dir/.$dataset.shuf.done ]; then
-      train=$fbank_dir/${dataset}_cuts_train.jsonl.gz
-      gunzip -c $train | shuf | gzip -c > $train.tmp
-      mv $train.tmp $train
-      # The index is needed to save the state of the sampler in checkpoints.
-      lhotse index jsonl $train
-      touch $fbank_dir/.$dataset.shuf.done
+  if [ $combine == true ]; then
+    log "Stage 3: Combine the datasets and shuffle the training cuts: $datasets"
+    # The marker holds the names of the combined datasets.
+    combined=$fbank_dir/.combined.shuf.done
+    if [ ! -e $combined ] || [ "$(cat $combined)" != "$datasets" ]; then
+      train_cuts=()
+      dev_cuts=()
+      for dataset in $datasets; do
+        train_cuts+=($fbank_dir/${dataset}_cuts_train.jsonl.gz)
+        dev_cuts+=($fbank_dir/${dataset}_cuts_dev.jsonl.gz)
+      done
+      shuffle_cuts $fbank_dir/combined_cuts_train.jsonl.gz "${train_cuts[@]}"
+      gunzip -c "${dev_cuts[@]}" | gzip > $fbank_dir/combined_cuts_dev.jsonl.gz
+      echo "$datasets" > $combined
     fi
-  done
+  else
+    log "Stage 3: Shuffle the training cuts of each dataset: $datasets"
+    for dataset in $datasets; do
+      if [ ! -e $fbank_dir/.$dataset.shuf.done ]; then
+        train=$fbank_dir/${dataset}_cuts_train.jsonl.gz
+        shuffle_cuts $train $train
+        touch $fbank_dir/.$dataset.shuf.done
+      fi
+    done
+  fi
 fi
 
 if [ $stage -le 4 ] && [ $stop_stage -ge 4 ]; then

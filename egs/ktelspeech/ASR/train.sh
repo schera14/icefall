@@ -13,7 +13,9 @@ set -eou pipefail
 model_size=M              # M (66M parameters) or L (148M)
 loss_type=transducer-ctc  # transducer-ctc, transducer-cr-ctc or cr-ctc
 cuda_visible_devices=0    # e.g. 0,1 for two GPUs
-exp_dir=                  # default: zipformer/exp_${model_size}_${loss_type}
+exp_dir=                  # default: zipformer/exp_${model_size}_${loss_type}_${train_data}
+
+train_data=combined       # combined (AIHub 100 and 571), aihub_100 or aihub_571
 
 manifest_dir=data/fbank
 bpe_model=data/lang_bpe_5000/bpe.model
@@ -78,7 +80,14 @@ if [ -z "$max_duration" ]; then
 fi
 
 if [ -z "$exp_dir" ]; then
-  exp_dir=zipformer/exp_${model_size}_${loss_type}
+  exp_dir=zipformer/exp_${model_size}_${loss_type}_${train_data}
+fi
+
+if [ ! -f $manifest_dir/.$train_data.shuf.done ]; then
+  log "The shuffled training cuts of $train_data do not exist. Please run:"
+  log "  ./prepare.sh --combine true   for --train-data combined"
+  log "  ./prepare.sh --combine false  for --train-data aihub_100 or aihub_571"
+  exit 1
 fi
 
 musan_manifest=$manifest_dir/musan_cuts.jsonl.gz
@@ -95,7 +104,7 @@ esac
 export CUDA_VISIBLE_DEVICES=$cuda_visible_devices
 world_size=$(echo $cuda_visible_devices | tr ',' '\n' | wc -l)
 
-log "Zipformer-$model_size, $loss_type, $world_size GPU(s), max_duration $max_duration, $exp_dir"
+log "Zipformer-$model_size, $loss_type, $train_data, $world_size GPU(s), max_duration $max_duration, $exp_dir"
 
 ./zipformer/train.py \
   --world-size $world_size \
@@ -107,6 +116,7 @@ log "Zipformer-$model_size, $loss_type, $world_size GPU(s), max_duration $max_du
   --causal 1 \
   --bpe-model $bpe_model \
   --manifest-dir $manifest_dir \
+  --train-data $train_data \
   --enable-musan $use_musan \
   --musan-manifest $musan_manifest \
   --max-duration $max_duration \

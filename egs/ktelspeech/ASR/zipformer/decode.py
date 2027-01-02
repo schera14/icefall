@@ -61,7 +61,7 @@ import k2
 import sentencepiece as spm
 import torch
 import torch.nn as nn
-from asr_datamodule import KtelSpeechAsrDataModule
+from asr_datamodule import TEST_SETS, KtelSpeechAsrDataModule
 from beam_search import (
     beam_search,
     fast_beam_search_nbest,
@@ -166,9 +166,9 @@ def get_parser():
     parser.add_argument(
         "--test-sets",
         nargs="+",
-        choices=["dev", "test"],
-        default=["dev", "test"],
-        help="Which sets to decode, e.g. --test-sets test",
+        choices=TEST_SETS,
+        default=TEST_SETS,
+        help="Which sets to decode, e.g. --test-sets aihub_100_test aihub_571_test",
     )
 
     parser.add_argument(
@@ -1019,10 +1019,11 @@ def main():
     args.return_cuts = True
     ktelspeech = KtelSpeechAsrDataModule(args)
 
-    cuts = {"dev": ktelspeech.dev_cuts, "test": ktelspeech.test_cuts}
+    # Load all of them first, so that a missing one is found before decoding.
+    cuts = {name: ktelspeech.test_cuts(name) for name in params.test_sets}
 
     for test_set in params.test_sets:
-        test_dl = ktelspeech.test_dataloaders(cuts[test_set]())
+        test_dl = ktelspeech.test_dataloaders(cuts[test_set])
         results_dict = decode_dataset(
             dl=test_dl,
             params=params,

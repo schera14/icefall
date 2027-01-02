@@ -5,7 +5,7 @@ AIHub의 전화 상담 음성(8 kHz)으로 스트리밍 Zipformer를 학습하�
 
 | 항목 | 내용 |
 | --- | --- |
-| 데이터 | [AIHub](https://aihub.or.kr) 상담 음성(데이터셋 100). 저음질 전화망 음성인식 데이터(데이터셋 571)는 데이터 준비까지만 지원 |
+| 데이터 | [AIHub](https://aihub.or.kr) 상담 음성(데이터셋 100), 저음질 전화망 음성인식 데이터(데이터셋 571). 합쳐서 또는 따로 학습 |
 | 특징 | 8 kHz, 80차원 fbank. 미리 추출해서 사용 |
 | 모델 | 스트리밍(causal) Zipformer-M, Transducer와 CTC를 함께 학습 |
 | 토큰 | BPE 5000 |
@@ -26,7 +26,7 @@ CER은 띄어쓰기를 지우고 글자 단위로 계산한 값입니다. WER은
 | | `modified_beam_search`, beam 4 | 24.20 | 8.55 |
 | | `greedy_search` | 25.23 | 9.47 |
 
-- 15 epoch 중 8 epoch까지의 결과입니다.
+- AIHub 100만으로 학습했고, 15 epoch 중 8 epoch까지의 결과입니다. 571을 합쳐 학습한 성능은 아직 재 보지 않았습니다.
 - CTC는 계속 좋아졌지만 Transducer는 epoch 3보다 epoch 8이 나쁩니다. 지금은 CTC로 디코딩하는 것이 가장 정확합니다.
 - 이 학습의 전사는 영문을 모두 대문자로 바꾼 것입니다. 지금은 원본 대소문자를 그대로 두므로, 이 모델로 새로 만든 dev/test를 평가하면 소문자가 오류로 잡힙니다.
 - 이 학습은 epoch 5까지 섞지 않은 학습 목록을 썼고, epoch 6부터 섞은 목록을 썼습니다. 지금의 `prepare.sh`는 처음부터 섞으므로 결과가 다를 수 있습니다.
@@ -50,11 +50,12 @@ cd icefall/egs/ktelspeech/ASR
 
 ## 2. 데이터 준비
 
-AIHub 데이터는 승인을 받아 직접 내려받고 압축을 풉니다. 그다음 `Training`과 `Validation`이 들어 있는 폴더를 연결합니다.
+AIHub 데이터는 승인을 받아 직접 내려받고 압축을 풉니다. 그다음 압축을 푼 폴더를 연결합니다. AIHub 100은 `Training`과 `Validation`이 들어 있는 폴더입니다.
 
 ```bash
 mkdir -p download
 ln -s /path/to/AIHub100 download/aihub_100
+ln -s /path/to/AIHub571 download/aihub_571
 
 ./prepare.sh
 ```
@@ -65,13 +66,14 @@ ln -s /path/to/AIHub100 download/aihub_100
 | --- | --- | --- |
 | 1 | 전사 정리, 학습/dev/test 나누기, 목록 만들기 | `data/manifests/` |
 | 2 | fbank 추출. 학습 데이터는 속도 0.9배, 1.1배를 더함 | `data/fbank/` |
-| 3 | 학습 목록을 섞고 색인 만들기 | `data/fbank/aihub_100_cuts_train.jsonl.gz` |
+| 3 | 학습 목록을 합쳐서 또는 따로 섞고 색인 만들기 | `data/fbank/combined_cuts_train.jsonl.gz` |
 | 4 | BPE 토큰 만들기 | `data/lang_bpe_5000/` |
 | 5 | (선택) MUSAN 잡음의 8 kHz fbank. `--prepare-musan true`일 때만 | `data/fbank/musan_cuts.jsonl.gz` |
 
 | 옵션 | 기본값 | 설명 |
 | --- | --- | --- |
-| `--datasets` | `aihub_100` | `"aihub_100 aihub_571"`처럼 여러 개를 줄 수 있음. BPE는 준비한 데이터를 모두 쓰지만 `train.py`는 `aihub_100`만 읽음 |
+| `--datasets` | `"aihub_100 aihub_571"` | 준비할 데이터. 하나만 줄 수도 있음. BPE는 여기 적은 데이터를 모두 씀 |
+| `--combine` | `true` | 3단계에서 학습 목록을 합칠지. 아래 설명 참고 |
 | `--transcript-mode` | `orthographic` | `(100%)/(백 프로)`에서 `orthographic`은 `100프로`, `phonetic`은 `백 프로`를 남김 |
 | `--vocab-size` | `5000` | BPE 토큰 수. 바꾸면 `train.sh --bpe-model`도 바꿔야 함 |
 | `--dl-dir` | `./download` | 데이터 위치 |
@@ -81,12 +83,27 @@ ln -s /path/to/AIHub100 download/aihub_100
 - **전사 방식을 바꿀 때:** `data/`의 이름을 바꾸거나 지운 뒤 실행합니다. 그대로 두면 스크립트가 멈추고 알려 줍니다.
 - **전사 정리 규칙이 바뀌었을 때:** 이미 끝난 단계는 건너뛰므로 `data/`의 이름을 바꾸거나 지우고 처음부터 준비합니다. BPE와 모델도 다시 학습해야 합니다.
 - **1단계 결과 확인:** `data/manifests/aihub_100_prep_report.json`에 이유별로 버린 발화 수가, `aihub_100_dropped_samples.tsv`와 `aihub_100_recovered_samples.tsv`에 예시가 저장됩니다. 실제 전사가 들어 있으니 외부에 올리지 않습니다.
-- **디스크:** fbank에 약 250 GB가 필요합니다.
-- **`shuf` 메모리:** 3단계에서 학습 목록 전체(약 460만 줄)를 메모리에 올려 섞습니다.
+- **디스크:** AIHub 100의 fbank에 약 250 GB가 필요합니다. 571은 별도로 더 필요합니다.
+- **BPE를 다시 만들 때:** `data/lang_bpe_5000`이 있으면 4단계를 건너뜁니다. `--datasets`를 바꿨다면 이 폴더의 이름을 바꾸거나 지운 뒤 실행합니다.
+
+### 데이터 합치기
+
+| `prepare.sh` | 3단계가 만드는 것 | `train.sh` |
+| --- | --- | --- |
+| `--combine true`(기본값) | 두 데이터를 합쳐 한 번에 섞은 `combined_cuts_train.jsonl.gz`와 합친 `combined_cuts_dev.jsonl.gz` | `--train-data combined`(기본값) |
+| `--combine false` | 데이터셋마다 따로 섞은 `aihub_100_cuts_train.jsonl.gz`, `aihub_571_cuts_train.jsonl.gz` | `--train-data aihub_100` 또는 `aihub_571` |
+
+1, 2단계의 결과는 같으므로 나중에 바꾸려면 3단계만 다시 실행합니다.
+
+```bash
+./prepare.sh --stage 3 --stop-stage 3 --combine false
+```
 
 ### 데이터 나누기
 
 AIHub의 `Training`은 모두 학습에 씁니다. `Validation`은 분야별로 세션 단위 7:3으로 나눠 dev와 test로 씁니다. 같은 세션이 두 곳에 들어가지 않습니다.
+
+AIHub 100의 양입니다. 571의 양은 `data/manifests/aihub_571_prep_report.json`에서 확인합니다.
 
 | | 발화 | 시간 |
 | --- | --- | --- |
@@ -113,10 +130,11 @@ AIHub의 `Training`은 모두 학습에 씁니다. `Validation`은 분야별로 
 ./train.sh
 ```
 
-기본값은 위 결과를 낸 설정입니다. GPU 1장으로 메모리를 최대 25.5 GB 썼고, epoch당 약 4만 2천 배치에 3시간 44분 걸렸습니다.
+`--train-data aihub_100`이면 위 결과를 낸 설정입니다. 이때 GPU 1장으로 메모리를 최대 25.5 GB 썼고, epoch당 약 4만 2천 배치에 3시간 44분 걸렸습니다.
 
 | 옵션 | 기본값 | 설명 |
 | --- | --- | --- |
+| `--train-data` | `combined` | `combined`(두 데이터), `aihub_100`, `aihub_571`. 학습 중 검증도 같은 데이터의 dev로 함 |
 | `--model-size` | `M` | `M`(6,600만 파라미터) 또는 `L`(1억 4,800만) |
 | `--loss-type` | `transducer-ctc` | `transducer-ctc`, `transducer-cr-ctc`, `cr-ctc` |
 | `--cuda-visible-devices` | `0` | GPU 여러 장이면 `0,1` |
@@ -126,7 +144,7 @@ AIHub의 `Training`은 모두 학습에 씁니다. `Validation`은 분야별로 
 | `--start-epoch`, `--start-batch` | `1`, `0` | 이어서 학습. `--start-epoch 6`은 `epoch-5.pt`부터, `--start-batch 8000`은 `checkpoint-8000.pt`부터 |
 | `--use-bf16`, `--use-fp16` | `true`, `false` | bf16을 지원하지 않는 GPU는 `--use-bf16 false --use-fp16 true` |
 | `--use-musan` | `false` | MUSAN 잡음 섞기. `prepare.sh --prepare-musan true`가 먼저 필요 |
-| `--exp-dir` | `zipformer/exp_<크기>_<loss>` | 저장 위치 |
+| `--exp-dir` | `zipformer/exp_<크기>_<loss>_<데이터>` | 저장 위치 |
 
 ### MUSAN 잡음 섞기
 
@@ -134,7 +152,7 @@ AIHub의 `Training`은 모두 학습에 씁니다. `Validation`은 분야별로 
 
 ```bash
 ./prepare.sh --stage 5 --prepare-musan true
-./train.sh --use-musan true --exp-dir zipformer/exp_M_transducer-ctc_musan
+./train.sh --use-musan true --exp-dir zipformer/exp_M_transducer-ctc_combined_musan
 ```
 
 - `download/musan`이 없으면 내려받습니다. 이미 받아 둔 것이 있으면 `ln -s /path/to/musan download/musan`으로 연결합니다.
@@ -159,7 +177,7 @@ LibriSpeech와 다른 학습 값은 `zipformer/train.py`에 있습니다.
 모델 옵션(`--causal 1 --use-ctc 1`)은 학습 때와 같아야 합니다. L 모델이면 `train.sh`의 `model_args`도 넣습니다.
 
 ```bash
-exp=zipformer/exp_M_transducer-ctc
+exp=zipformer/exp_M_transducer-ctc_combined
 args="--epoch 8 --avg 3 --exp-dir $exp --causal 1 --use-ctc 1 --chunk-size 32 --left-context-frames 256"
 
 # CTC
@@ -172,7 +190,7 @@ args="--epoch 8 --avg 3 --exp-dir $exp --causal 1 --use-ctc 1 --chunk-size 32 --
 ./zipformer/streaming_decode.py $args --decoding-method greedy_search
 ```
 
-- dev와 test를 모두 평가합니다. 하나만 하려면 `--test-sets test`를 넣습니다.
+- 두 데이터의 dev와 test를 각각 평가합니다. 일부만 하려면 `--test-sets aihub_100_test`처럼 넣습니다. 데이터를 하나만 준비했다면 꼭 넣어야 합니다.
 - 결과는 `$exp/<디코딩 방법>/`에 저장됩니다. `wer-summary-*.txt`에 WER과 CER이 있고, `recogs-*.txt`에 문장별 정답과 인식 결과가 있습니다.
 
 ## 5. ONNX로 내보내기
@@ -201,7 +219,7 @@ LibriSpeech에서 바꾸거나 새로 만든 파일입니다.
 | `local/compute_fbank_ktelspeech.py` | 8 kHz fbank 추출 |
 | `local/compute_fbank_musan.py` | MUSAN을 8 kHz로 낮춰 fbank 추출 |
 | `local/test_*.py` | 테스트. `python3 ./local/test_text_cleaner.py`처럼 실행 |
-| `zipformer/asr_datamodule.py` | AIHub 100 읽기, MUSAN이 8 kHz인지 확인 |
+| `zipformer/asr_datamodule.py` | 학습/dev/test 목록 읽기, MUSAN이 8 kHz인지 확인 |
 | `zipformer/train.py` | 학습 값과 데이터 |
 | `zipformer/{decode,ctc_decode,streaming_decode}.py` | dev/test 평가, CER 계산 |
 
